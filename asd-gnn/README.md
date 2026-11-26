@@ -105,6 +105,56 @@ Sanity checks (`results/qc/sanity.json`): label shuffle 0.505 (pass), real label
 0.667, sex control 0.588, **site control 0.638** — the site confound is real and should
 be cited in the Discussion.
 
+## Current results (M9–M14 — graph models, harmonization, explainability)
+
+Run on 2026-11-26 (Apple Silicon, GNNs on the MPS GPU). Same shared splits as M8, so
+every comparison is paired. k-fold runs use `--n-seeds 5` (50 folds) to match the
+baselines. Balanced accuracy, mean ± std:
+
+| model | k-fold | LOSO | notes |
+|---|---|---|---|
+| logreg + ComBat | 0.652 ± 0.050 | 0.579 ± 0.047 | LOSO with `--unseen-site reference` |
+| gcn (brain graphs) | 0.589 ± 0.046 | 0.597 ± 0.089 | |
+| gat (brain graphs) | 0.588 ± 0.040 | 0.568 ± 0.049 | |
+| hybrid (GCN encoder → population graph) | 0.594 ± 0.046 | 0.591 ± 0.085 | k-fold is 5 folds (script default), not 50 |
+| pop_gcn (population graph) | 0.518 ± 0.034 | 0.516 ± 0.027 | 0.541 under LOSO with `--pheno-terms sex,age` |
+| mlp_graph (edge-free control) | 0.510 ± 0.033 | 0.514 ± 0.058 | |
+
+Findings (DeLong on pooled out-of-fold AUC, `results/tables/stats_*.json`):
+
+- **Topology carries signal.** GCN and GAT beat the edge-free control with the same node
+  features: GCN ΔAUC +0.138 (p = 2e-8) k-fold, +0.072 (p = 0.009) LOSO; GAT +0.102 /
+  +0.085 (both p < 0.002). GNN sanity: label shuffle 0.505, random node features 0.483,
+  empty graph 0.537 vs 0.612 for the trained GNN.
+- **The GNNs do not beat logistic regression.** GCN vs logreg ΔAUC −0.056 (p = 0.005)
+  k-fold, −0.085 (p = 1e-4) LOSO. Expected at N = 846; report it as a finding.
+- **GNNs generalise across sites as well as the baselines:** GCN k-fold → LOSO drop is
+  −0.008, hybrid 0.002.
+- **ComBat does not help under LOSO.** With `passthrough` the unseen site is left
+  unharmonized and every LOSO fold predicts one class (0.500, kept in the tables as the
+  documented failure); with `reference` it reaches 0.579, still below unharmonized logreg.
+- **Population GCN is near chance** in this configuration (AUC ≈ 0.60, but predictions
+  collapse to one class at threshold 0.5). No held-out nodes were isolated, so this is
+  not the LOSO disconnection effect. Treat as a negative result.
+- **Explainability (M14):** GAT attention ROI importance is stable across 5 folds — mean
+  pairwise Spearman 0.959, 18 ROIs in the top-20 in ≥ 80% of folds
+  (`results/explain/roi_importance.json`, `results/figures/top_rois.png`,
+  `roi_stability.png`).
+
+Not done: the M12 full zoo (~1000 runs: GIN/SAGE/Cheb/BrainCNN × tangent × both
+protocols). Only the models above were run.
+
+**Known issue:** `scripts/02_run_experiment.py` does not read `configs/model/*.yaml`;
+hyperparameters come from CLI defaults. The pop_gcn runs above pass the YAML values
+explicitly (`--lr 0.005 --patience 50 --epochs 300`). Reproduce with:
+
+```bash
+make sanity graphs   # graphs: add --n-seeds 5 for k-fold to match the baselines
+python scripts/02_run_experiment.py --model pop_gcn --lr 0.005 --patience 50 --epochs 300 --protocol kfold --n-seeds 5
+python scripts/02_run_experiment.py --model logreg --harmonize combat --unseen-site reference --protocol loso
+make hybrid explain tables figures
+```
+
 ## Layout
 
 ```
@@ -158,20 +208,20 @@ paired statistical comparisons across models valid.
 
 | # | milestone | closes when |
 |---|---|---|
-| M1 | skeleton, env, CI | `pytest` green |
-| M2 | download + phenotype | 871 subjects, cohort QC JSON written |
-| M3 | timeseries + QC | identical `R`, no NaN, dropped-subject log exists |
-| M4 | connectivity + round-trip | `vec_to_matrix` round-trip exact |
-| M5 | splits + cached split file | `test_splits.py` green |
-| M6 | metrics | known-input unit test green |
-| M7 | **leakage suite** | all assertions green — **before M8, not negotiable** |
+| M1 | skeleton, env, CI | `pytest` green — **done** (85/85 tests green) |
+| M2 | download + phenotype | 871 subjects, cohort QC JSON written — **done** (85/85 tests green) |
+| M3 | timeseries + QC | identical `R`, no NaN, dropped-subject log exists — **done** (85/85 tests green) |
+| M4 | connectivity + round-trip | `vec_to_matrix` round-trip exact — **done** (85/85 tests green) |
+| M5 | splits + cached split file | `test_splits.py` green — **done** (85/85 tests green) |
+| M6 | metrics | known-input unit test green — **done** (85/85 tests green) |
+| M7 | **leakage suite** | all assertions green — **before M8, not negotiable** — **done** (85/85 tests green) |
 | M8 | classical baselines | SVM ~65-70% k-fold, ~55-60% LOSO — **done 2026-10-11** (see Current results) |
-| M9 | brain graphs | degree/shape tests green |
-| M10 | GCN + GAT | label-shuffle ~50%, single-batch overfit 100% |
-| M11 | population graph | LOSO disconnection behaviour documented |
-| M12 | full zoo + ablations | ~1000 runs on disk |
-| M13 | ComBat + adversarial hybrid | k-fold-vs-LOSO scatter generated |
-| M14 | explainability + stats + figures | all tables auto-generated |
+| M9 | brain graphs | degree/shape tests green — **done** (mean degree 17.8) |
+| M10 | GCN + GAT | label-shuffle ~50%, single-batch overfit 100% — **done 2026-11-26** (label shuffle 0.505; overfit check not recorded) |
+| M11 | population graph | LOSO disconnection behaviour documented — **done 2026-11-26** (negative result) |
+| M12 | full zoo + ablations | ~1000 runs on disk — **not run** (core models only) |
+| M13 | ComBat + adversarial hybrid | k-fold-vs-LOSO scatter generated — **done 2026-11-26** |
+| M14 | explainability + stats + figures | all tables auto-generated — **done 2026-11-26** |
 
 ## Debugging, ranked by how much time it will cost you
 

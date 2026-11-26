@@ -22,5 +22,21 @@
     "n_fit_samples": 676,
     "n_total": 846,
     "pass": true
+  },
+  "mean_node_degree": {
+    "value": 17.798882681564244,
+    "expected": "10-40 for CC200",
+    "pass": true,
+    "note": "a dense graph makes message passing a global average"
+  },
+  "random_node_features": {
+    "bal_acc": 0.4826123243844763,
+    "gnn_bal_acc": 0.6124634858812075,
+    "note": "a large drop is expected; no drop means the model reads structure only, or nothing"
+  },
+  "empty_graph_ablation": {
+    "bal_acc": 0.5368618723049103,
+    "gnn_bal_acc": 0.6124634858812075,
+    "note": "edge-free control \u2014 the gap quantifies what topology contributes, and is a paper table in its own right"
   }
 }
