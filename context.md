@@ -1009,3 +1009,716 @@ D0–D34.
 **Not covered, and why:** contents of the five never-read `Info/` documents (deleted before being
 opened); the reasons behind Hydra/W&B/doc-removal choices (no record); Bhavya's Part 2 (out of
 scope — append it); raw September Claude Code transcripts (deleted by retention).
+
+
+---
+---
+
+# PART 2 — Bhavya's work: M8 baselines, mid-sem materials, M9–M14 runs, and the current state
+
+**Written:** 30 November 2026, on Bhavya's Mac, by Claude Code session `beaece8e-29ee-4063-b422-3de8a8011d11`
+(Claude Opus 5.5), appended to Amartya's Part 1 as Part 1 requests.
+**Covers:** everything after Amartya's commit `8e18375`: commits `a2847fa`, `b6c6b1c` (11 Oct),
+`9c924d8` (20 Nov), `8f9740e` (26 Nov), the `Evaluation Files/` pack, the Method Walkthrough PDF,
+and the state of the repository at `50a0b3e` as re-checked on 30 Nov.
+**Part 1 is not edited.** Where Part 2 corrects or extends Part 1, it says so explicitly (§P2-23).
+
+### Labels used in Part 2
+
+| Label | Meaning |
+|---|---|
+| **[Verified]** | Read in code/git/run JSONs, or run on 30 Nov 2026 on Bhavya's Mac and the output seen |
+| **[From chat: S-B2 date]** | Discussed in Claude Code session `beaece8e` (S-B2, 20–30 Nov) |
+| **[Inferred]** | Best reconstruction; reason given |
+| **Unknown — ask the developer** | Not established; collected in §P2-20 |
+
+---
+
+## P2-0. Source inventory for Part 2
+
+### P2-0.1 Chat sessions
+
+| ID | Tool / model | Dates | Available? | Notes |
+|---|---|---|---|---|
+| S-B1 | Claude Code, **Claude Opus 5.5** (from `Co-Authored-By` on `a2847fa`, `b6c6b1c`) | ~8–11 Oct 2026 | **No.** Not in `~/.claude/projects/` on Bhavya's Mac. Most likely removed by Claude Code's ~30-day transcript retention (`cleanupPeriodDays`) **[Inferred]** | Produced M8 runs, the 07 figure script, the baselines notebook, the literature chart, the `Evaluation Files` pack. Reconstructed below only from git, run JSONs and file timestamps |
+| S-B2 | Claude Code, Claude Opus 5.5, `beaece8e-…` | 20 → 30 Nov 2026 | **Yes** (this session) | Push access, README, mentor form, M9–M14 runs, this document |
+| Other | — | — | Searched all 8 folders under `~/.claude/projects/` for ABIDE / asd-gnn / autism / "Major Project". 3 hits, all unrelated (SSH, DB, Unipile) **[Verified]** | — |
+
+There is no `CLAUDE.md`, notes folder or chat export on Bhavya's machine; the project memory folder is empty **[Verified]**.
+
+### P2-0.2 Files outside the repository (Bhavya's Mac, `~/Data/College Work/Major Project/`)
+
+| File | What it is | Verified facts |
+|---|---|---|
+| `Major Project — Method Walkthrough.pdf` | 6-page plain-language explainer for the panel | Title page dated **23 Sep 2026**; PDF creation metadata **8 Oct 2026**; no author metadata. Content summarised in §P2-7.3. **Author Unknown — ask** |
+| `Evaluation Files/` + `Evaluation Files.zip` (11 Oct 19:38, 28 files, 3.9 MB) | Hand-off pack for the 12 Oct mid-sem evaluation | **Byte-identical** to the committed M8 outputs: all 6 tables/QC files = `a2847fa`; notebook = `a2847fa`; all 6 slide figures = `b6c6b1c` **[Verified with cmp]**. It contains **no** M9–M14 results |
+| `Student Performa … END term Eval (1).pdf` | End-term form (WhatsApp download) | Section A drafted in S-B2 (§P2-19.4) |
+
+---
+
+## P2-1. Executive summary (whole project, as of 30 Nov 2026)
+
+The project asks how much of the reported GNN advantage on ASD-vs-control classification from
+resting-state fMRI (ABIDE I) survives leakage-free, leave-one-site-out evaluation. **Amartya** built
+the full leakage-audited `asd-gnn` package and ran an exploratory 1-seed pilot (Part 1). **Bhavya**
+ran the report-grade runs on the **846-subject** cohort with 5×10-fold and 19-site LOSO on shared
+splits: classical baselines (M8, 9–11 Oct) and brain-graph GCN/GAT, edge-free control, population GCN,
+ComBat, the stage-wise hybrid and attention explainability (M9–M14, 26 Nov).
+
+**Headline result [Verified]:** logistic regression on the flat connectivity vector is best
+(**64.7% k-fold / 64.5% LOSO balanced accuracy**); GCN 58.9 / 59.7, GAT 58.8 / 56.8, hybrid
+59.4 (5-fold) / 59.1, population GCN ≈ chance, ComBat does not help under LOSO. **No graph model beats
+the linear baseline** — the same conclusion as the September pilot. The k-fold→LOSO drop is small
+for every default-config model (≤ 2 points), much smaller than the literature's collapse.
+
+**Not done / not trustworthy yet:** the M12 full zoo; a fair edge-free control (B5); scaled
+population features (B6); correct ROI names (B7); CI has **never run** on GitHub (§P2-11).
+Several claims written into the README on 26 Nov overstate the evidence (§P2-23.2).
+
+---
+
+## P2-2. Goals & scope — what Part 2 set out to do and what it cut
+
+| Goal | Origin | Outcome |
+|---|---|---|
+| M8: classical baselines on real data under both protocols, 5 seeds | Milestone plan (Part 1 §2.7) | ✅ Done 9 Oct (runs), committed 11 Oct |
+| Mid-sem evaluation material (12 Oct) | Course requirement | ✅ Figures, demo notebook, literature chart, `Evaluation Files` pack |
+| Document M8 in the README | User request, S-B2 20 Nov | ✅ `9c924d8` |
+| Fill the end-term mentor form, Section A | User request, S-B2 20 & 26 Nov | ✅ drafted (§P2-19.4) |
+| "Complete the project" (M9–M14) | User request, S-B2 26 Nov: *"so everything is completed right? If not then complete the project"* | ✅ core models run; ⚠️ several known defects unfixed (code was **not** changed) |
+
+**Explicitly cut in S-B2 [From chat: S-B2 26 Nov]:**
+- **M12 full zoo (~1,000 runs: GIN/SAGE/Cheb/BrainNetCNN × tangent × both protocols)** — estimated at
+  days on a laptop; replaced by the core subset GCN, GAT, edge-free, population GCN, ComBat, hybrid,
+  explainability. Recorded as "not run" in the README.
+- **Hyperparameter tuning / nested CV** — not attempted; all GNNs use CLI defaults except population GCN.
+- **Code fixes** — none made. The session only ran existing code, so every defect listed in Part 1
+  §11 (B1–B13) is still present in the runs reported here.
+
+---
+
+## P2-3. Status at a glance (current, at `50a0b3e`)
+
+| Item | Status | One-line note |
+|---|---|---|
+| M1–M7 (skeleton → leakage suite) | ✅ Done | 85/85 tests, 14/14 leakage tests pass on 30 Nov **[Verified]** |
+| M8 classical baselines (SVM, logreg, ridge, RF) | ✅ Done | 846 cohort, 50-fold k-fold + 19-fold LOSO, run 9 Oct |
+| Presentation figures (`scripts/07_baseline_figures.py`) | ⚠️ **Broken if re-run** | Keys runs by model name → now picks ComBat runs (P2-B1). Committed PNGs are still correct |
+| Baselines demo notebook | ⚠️ Same bug + 7 ruff errors | Outputs committed 11 Oct are correct |
+| Literature dot-plot | ⚠️ Not reproducible | No script in the repo generates it (made in lost S-B1) |
+| M9 brain graphs | ✅ Done | Mean degree 17.8 (top-10%) |
+| M10 GCN, GAT | ✅ Run | 50-fold + LOSO; CLI-default hyperparameters (YAMLs ignored, B1) |
+| Edge-free control (`mlp_graph`) | ⚠️ Run but unfair | Mean-pools node features (B5) → ≈ chance |
+| M11 population GCN | ⚠️ Run, near chance | Unscaled node features suspected (B6) |
+| M12 full zoo | ❌ Not run | Descoped |
+| M13 ComBat | ✅ Run | k-fold 0.652; LOSO passthrough 0.500 (collapse), reference 0.579 |
+| M13 hybrid (stage-wise) | ✅ Run | k-fold only 5 folds (script default); end-to-end/adversarial **not run** |
+| M14 explainability (GAT attention) | ⚠️ Run | Stable (Spearman 0.959) but ROI names are post-QC indices (B7) |
+| M14 tables / stats / figures | ✅ Regenerated 26 Nov | Holm-adjusted results in `stats_*.json` — see §P2-14.4 |
+| `notebooks/results.ipynb` | ❌ Stale | Still shows Amartya's 36 pilot runs from 5 Sep (P2-B4) |
+| CI (GitHub Actions) | ❌ **Never ran** | Workflow sits in `asd-gnn/.github/`, not the repo root; 0 runs on GitHub (P2-B2) |
+| README | ⚠️ Partly overstated | §P2-23.2 lists corrections |
+| ABIDE II, W&B, Hydra, demo app | ❌ Not started | As in Part 1 |
+
+---
+
+## P2-4. Tech stack actually used for Part 2 runs
+
+| Component | Version on Bhavya's Mac **[Verified, `.venv` installed 9 Oct 00:49]** | Note |
+|---|---|---|
+| Python | 3.11.15 (uv-managed, `.venv/pyvenv.cfg`, uv 0.12.3) | Homebrew `python3` is 3.14 and `python` is a zsh alias to it; scripts must be run as `.venv/bin/python` |
+| torch | **2.14.1** | README table says 2.13.0 (Amartya's environment) — drift |
+| torch-geometric | 2.8.0.post1 | matches |
+| scikit-learn | **1.9.1** | README says 1.8.0 |
+| nilearn | **0.14.1** | README says 0.14.0 |
+| numpy / scipy / pandas / matplotlib | 2.4.6 / 1.17.1 / 3.0.6 / 3.11.2 | |
+| tabulate | added to `pyproject.toml` in `a2847fa` because `03_aggregate_results.py` needs it **[Verified]** | |
+| jupyter / nbconvert | used by `make baseline-report` | |
+| ruff | in venv | 7 errors (P2-B3) |
+| Hardware | Apple Silicon Mac, 10 cores, 16 GB RAM **[Verified: sysctl]** | GNNs ran with `device=auto` → **MPS (Apple GPU)** **[Verified: run configs]**. Amartya measured CPU faster than MPS for these graphs (Part 1 §4), so Part 2 GNN runtimes are probably pessimistic **[Inferred]** |
+
+No new libraries were chosen in Part 2; all choices are Amartya's (Part 1 §4).
+
+---
+
+## P2-5. Architecture — what Part 2 added
+
+```mermaid
+flowchart LR
+    subgraph Existing["Amartya's pipeline (unchanged)"]
+      F[01_build_features<br/>846 cohort, splits.json] --> E[02_run_experiment<br/>run_cv per fold]
+      E --> R[(results/runs/*.json)]
+      R --> A[03_aggregate → tables + stats]
+      R --> FG[04_make_figures]
+      H[06_hybrid] --> R
+      X[05_explain] --> RI[(results/explain/roi_importance.json)]
+    end
+    subgraph Added["Bhavya, a2847fa (11 Oct)"]
+      R --> P7[07_baseline_figures.py<br/>→ results/figures/presentation/*.png]
+      R --> NB[build_baseline_notebook.py<br/>→ baselines.ipynb]
+      LIT[literature_dotplot.png<br/>no generator in repo]
+    end
+    P7 --> EV[Evaluation Files/ (outside repo)]
+    NB --> EV
+    A --> EV
+    style P7 fill:#ffe6e6
+    style NB fill:#ffe6e6
+```
+
+Red = keys runs by `(model, protocol)` only (P2-B1).
+
+**Make targets added in `a2847fa` [Verified]:** `logreg` added to `baselines`; new
+`baseline-report: tables` → `07_baseline_figures.py` → `build_baseline_notebook.py` →
+`jupyter nbconvert --execute --inplace notebooks/baselines.ipynb`.
+
+---
+
+## P2-6. Codebase walkthrough — files added or changed after `8e18375`
+
+| Path | Commit | What it does |
+|---|---|---|
+| `Makefile` | `a2847fa` | Adds logreg to `baselines`, adds `baseline-report`. **Does not pass `--n-seeds 5`** although the committed M8 runs used 5 seeds (P2-B5) |
+| `pyproject.toml` | `a2847fa` | + `tabulate` |
+| `data/processed/splits.json` | `a2847fa` | Regenerated for the 846 cohort (was 871). The only tracked file in `data/` |
+| `scripts/07_baseline_figures.py` (145 lines) | `a2847fa` | Writes 5 PNGs to `results/figures/presentation/`: `bal_acc_bars.png` (logreg/SVM/RF/ridge, k-fold vs LOSO, chance line), `roc_kfold.png`/`roc_loso.png` (pooled ROC with AUC in legend), `per_site_logreg.png` (LOSO per-site bars, mean line), `connectivity.png` (one subject's 179×179 Fisher-z matrix + ASD−TC group-mean difference). Custom palette and fonts. Builds `runs[(model, protocol)]` (P2-B1) |
+| `notebooks/build_baseline_notebook.py` (270 lines) → `baselines.ipynb` | `a2847fa` | 6-section demo: (1) cohort after QC with per-site table; (2) one brain as features (15,931 upper-triangle values; largest group difference 0.096 Fisher-z); (3) **live** 5-fold SVM + logreg in ~10 s plus a label-shuffle check with a pass band of 0.40–0.60; (4) full saved results; (5) per-site LOSO; (6) significance. Reads *all* run JSONs and picks logreg with `next(...)` (P2-B1) |
+| `results/figures/presentation/*.png` | `a2847fa`, `b6c6b1c` | Slide figures; `literature_dotplot.png` replaced in `b6c6b1c` ("drop Nielsen 2013 after review refresh") |
+| `results/runs/*.json` (8 → 22 files) | `a2847fa`, `8f9740e` | Force-added although `results/` is gitignored, so the evidence is visible on GitHub (commit message) |
+| `results/tables/*`, `results/qc/*`, `results/explain/roi_importance.json`, `results/figures/*.png` | both | Regenerated by `03`/`04`/`05` |
+| `asd-gnn/README.md` | `9c924d8`, `8f9740e` | "Current results" sections for M8 and M9–M14, milestone statuses, known-issue note |
+| `context.md` (repo root) | `50a0b3e` (Amartya) | Part 1 of this document |
+
+Unchanged since `8e18375` **[Verified: git diff --stat]**: everything in `src/`, `tests/`, `configs/`,
+`.github/`, scripts `00`–`06`, `build_results_notebook.py`, `results.ipynb`.
+
+---
+
+## P2-7. Data — what Part 2 used
+
+### P2-7.1 Cohort [Verified: `results/qc/*.json`, run JSONs]
+
+| Property | Value |
+|---|---|
+| Build | `01_build_features.py --atlas cc200`, default `--min-timepoints 100`, on **9 Oct 01:37** (cache/split mtimes) |
+| Subjects | **846** (391 ASD / 455 TC) from 871; all 25 dropped are OHSU, `too_few_timepoints(78<100)` |
+| Sites | 19 (LOSO folds), largest NYU 172, smallest CMU 11; CALTECH (15) and CMU (11) under the n<20 "underpowered" flag |
+| ROIs / features | 179 of 200 / 15,931 |
+| k-fold | StratifiedKFold on y, 10 folds × 5 seeds = 50 folds; max site-proportion drift across folds 0.0915 |
+| Raw data size on disk | `data/` 433 MB (CC200 only on this Mac) |
+
+This is Part 1's "846 build" — so **every Part 2 number is on 846, not the pilot's 871** (Part 1 §23 C1).
+All Part 2 runs share one split structure: `run_cv` regenerates splits deterministically rather than
+reading `splits.json` (Part 1 B3), and Amartya verified on 27 Nov that the regenerated folds are
+identical to the M8 runs (Part 1 §22.3). The DeLong tests confirm 846 paired subjects in every
+comparison **[Verified]**.
+
+### P2-7.2 Per-site sample sizes (LOSO folds)
+
+NYU 172 · UM_1 86 · USM 67 · UCLA_1 64 · PITT 50 · MAX_MUN 46 · TRINITY 44 · YALE 41 · UM_2 34 ·
+KKI 33 · LEUVEN_1 28 · LEUVEN_2 28 · OLIN 28 · SDSU 27 · SBL 26 · STANFORD 25 · UCLA_2 21 ·
+CALTECH 15 · CMU 11 **[Verified: baselines.ipynb output]**.
+
+### P2-7.3 The Method Walkthrough PDF vs the code
+
+The 6-page PDF (dated 23 Sep, created 8 Oct; author unknown) is written for a lay panel. Where it
+differs from what was built, the code is right:
+
+| PDF says | Actually |
+|---|---|
+| "CC200 gives 200 regions", "200×200 matrix", "all 200 regions" | 179 regions after QC (21 constant parcels dropped) |
+| "Subjects ~870" | 846 in all report-grade runs |
+| Models: GCN, **GraphSAGE**, GAT | GraphSAGE ran only in Amartya's 1-seed pilot, not on 846 |
+| "ComBat … removes site differences **before training**" | ComBat is fitted inside each fold on training sites only; under LOSO the held-out site needs a declared policy |
+| Interpretability: "check whether [regions] match … the default mode network" | Not possible on CC200: nilearn has no names/coordinates (Part 1 §7.3), and ROI labels are additionally shifted (B7) |
+| "17+ scanners" | 17 acquisition sites, 20 SITE_ID labels, 19 after QC |
+
+---
+
+## P2-8. Decision log — Part 2
+
+| # | Decision | Alternatives | Reasoning | Trade-off | Source | Still right? |
+|---|---|---|---|---|---|---|
+| BD1 | Run M8 on the **846** cohort (default `--min-timepoints 100`) | 871 (`--min-timepoints 70`, as in the pilot) | **Unknown — ask Bhavya.** [Inferred] the script default was used; it matches the council-review decision D17 | Loses all of OHSU (one LOSO fold) and breaks comparability with the pilot | S-B1 (lost) | ⚠️ Defensible, but must be stated once in the report (Part 1 C1) |
+| BD2 | Make **logistic regression** a headline baseline next to SVM | SVM alone (original Makefile) | [Inferred] standard in the ABIDE literature (Abraham 2017) and interpretable | — | `a2847fa` Makefile comment | ✅ It is the best model |
+| BD3 | 10-fold × **5 seeds** for k-fold | 1 seed (CLI default) | Matches the design (≥3 seeds) and `configs/protocol/kfold.yaml` | 5× runtime (logreg k-fold 2.7 h) | run configs | ✅ — but the Makefile was not updated (P2-B5) |
+| BD4 | Force-add `results/` to git despite `.gitignore` | Keep results local | "so the evaluation evidence is visible on GitHub" | ~100k-line JSON diffs | `a2847fa` message | ✅ Mentors check the repo |
+| BD5 | Separate presentation-figure script + generated demo notebook | Hand-made slides | Follows D30 (no logic in notebooks); live demo for the panel | Duplicates `04_make_figures` | `a2847fa` | ✅ idea; ❌ model-name keying (P2-B1) |
+| BD6 | Literature chart: Heinsfeld 2018, Parisot 2018, Abraham 2017; **Nielsen 2013 removed** | Keep Nielsen | "after review refresh" — exact reason **Unknown — ask** | Mixes accuracy (literature) with balanced accuracy (ours); label on the axis says so | `b6c6b1c` | ⚠️ Make it reproducible; state the metric mismatch |
+| BD7 | Push access by inviting **Shadow0506** as a collaborator on `XSoloLevelerX/Major-Project` | Push from a fork; log in as XSoloLevelerX | The Mac's GitHub credential is Shadow0506's; repo owned by XSoloLevelerX | — | S-B2 20 Nov | ✅ |
+| BD8 | Mark M1–M7 "done" in the README | Leave blank | 85/85 tests green, which is each milestone's closing condition | M1 says "CI" — CI has never run (P2-B2) | S-B2 26 Nov | ⚠️ M1 overstated |
+| BD9 | Run the M9–M14 **core subset**, skip M12 | Full grid | Full grid = days on a laptop; user asked to complete before submission | No GIN/SAGE/Cheb/BrainNetCNN/tangent on 846 | S-B2 26 Nov | ✅ given time |
+| BD10 | Restart GNN k-fold runs with `--n-seeds 5` after the first GCN run used 1 seed (10 folds, 0.607) | Keep 10-fold GNN runs | Paired tests need identical fold structure to the 50-fold baselines | +~1.5 h | S-B2 26 Nov | ✅ |
+| BD11 | Population GCN with the YAML values passed by hand (`--lr 0.005 --patience 50 --epochs 300`) as the official run | CLI defaults (lr 1e-3, patience 20) — first run 0.522, many folds predicting one class | The YAML is the repo's intended configuration; `02_run_experiment.py` ignores it (B1) | Only pop_gcn got this treatment; GCN/GAT use CLI defaults | S-B2 26 Nov | ⚠️ Inconsistent across models |
+| BD12 | Add a population-GCN LOSO run **without the site term** (`--pheno-terms sex,age`) | Only the default graph | Test the README's "disconnected held-out site" hypothesis | Two pop_gcn LOSO rows look identical in the tables (P2-B9) | S-B2 26 Nov | ✅ (result: 0.541 vs 0.516, but 0 isolated nodes either way → disconnection is **not** the cause) |
+| BD13 | ComBat LOSO: keep the `passthrough` run (0.500) as a documented failure and add `--unseen-site reference` | `transductive` (uses the unlabeled held-out site) | `reference` uses training data only, so no test information; passthrough collapse is informative | Transductive not run on 846 (pilot: 0.588) | S-B2 26 Nov | ✅ |
+| BD14 | Hybrid and explainability with script defaults (5 folds, 1 seed) | Pass `--n-splits 10` + seeds | Time | Hybrid k-fold not pairable by t-test (stats skip it, correctly) | S-B2 26 Nov | ⚠️ |
+| BD15 | Report weak/negative results instead of tuning further | Tune GNNs until they beat logreg | Time; tuning on the test protocol without nested CV would be leakage of its own kind | Lower numbers | S-B2 26 Nov | ✅ |
+| BD16 | GNNs ran on `device=auto` (MPS) | CPU | Not a deliberate choice — default | Slower than CPU per Amartya's measurement | run configs | ⚠️ |
+| BD17 | Append Part 2 to Amartya's `context.md` rather than write a new file | Overwrite / separate file | Part 1 explicitly asks for it; keeps one document | Long file | S-B2 30 Nov | ✅ |
+| BD18 | Mentor form: SDG 3; AI tools declared as Claude/Claude Code | — | Diagnosis support = health | — | S-B2 20/26 Nov | ✅ (but see §P2-19.4 caveats) |
+
+---
+
+## P2-9. Timeline — Part 2 (all times IST)
+
+| Date | Event | Source |
+|---|---|---|
+| 23 Sep (dated) / 8 Oct (file created) | Method Walkthrough PDF | PDF metadata |
+| **9 Oct 00:47–00:50** | Repo cloned to Bhavya's Mac; uv venv created (torch 2.14.1, sklearn 1.9.1) | file mtimes |
+| 9 Oct ~00:50–01:37 | ABIDE CC200 downloaded; 846 cohort and `splits.json` built | `data/` mtimes |
+| **9 Oct 01:39 → 09:24** | M8 runs: SVM k-fold 64 s, SVM LOSO 34 min, logreg k-fold **2.7 h**, logreg LOSO 20 min, ridge k-fold 87 min, ridge LOSO 10 min, RF k-fold 14 min, RF LOSO 28 s. All tagged git `8e18375` | run JSON timestamps |
+| 11 Oct 15:57 | `a2847fa` M8 commit (figures script, demo notebook, results force-added) | git |
+| 11 Oct 16:04 | `b6c6b1c` literature chart without Nielsen 2013 | git |
+| 11 Oct 19:38 | `Evaluation Files.zip` assembled | zip listing |
+| **12 Oct** | Mid-sem evaluation (Part 1: Amartya presented features + leakage slides). Bhavya's slides: **Unknown — ask** | Part 1 |
+| 20 Nov | S-B2 starts. Push of `a2847fa`/`b6c6b1c` fails: 403 "denied to Shadow0506" twice; succeeds after the collaborator invite is accepted. README updated and pushed (`9c924d8`). Section A of the end-term form drafted | S-B2 |
+| **26 Nov 14:20 → 18:21** | User asks to complete the project. Venv found unusable through `python` (alias to Homebrew 3.14) and `asdgnn` not installed → run as `PYTHONPATH=src .venv/bin/python`. 85/85 tests. Trial GCN 5-fold (36 s/fold). Queue: GNN sanity → GCN/GAT/mlp_graph → pop_gcn → ComBat → hybrid → explain → tables/figures. Restarted once for 5 seeds. Pop GCN and ComBat reruns done by hand. `8f9740e` committed 18:21 | S-B2 |
+| 26 Nov 18:21 → 30 Nov | Push of `8f9740e` fails: "could not read Username" (Keychain −25320 / non-interactive), then "connection reset by peer"; succeeds on 30 Nov | S-B2 |
+| 30 Nov 18:53 | Amartya commits Part 1 (`50a0b3e`) | git |
+| 30 Nov | Part 2 written (this) | S-B2 |
+
+---
+
+## P2-10. What was tried and failed in Part 2
+
+| Attempt | What happened | What was done / learned |
+|---|---|---|
+| GCN k-fold with CLI defaults | Ran 10 folds (1 seed), 0.607 ± 0.066 — not pairable with 50-fold baselines | Killed queue, deleted run `8db69c0882b6_0` (never committed), reran with `--n-seeds 5` → 0.589. **Lesson:** CLI default `--n-seeds 1` (Part 1 B4) bites every new model |
+| Population GCN, CLI defaults | 0.522 k-fold / 0.504 LOSO; per-fold bal_acc exactly 0.500 with sensitivity 0 in many folds; best epochs 0–6 | Deleted `4cd60352adec_0`, `66b0052658ab_0` (never committed); reran with YAML values → 0.518 / 0.516. Hyperparameters were not the problem. **Unscaled node features (B6)** remain the prime suspect; AUC ≈ 0.60 shows ranking signal that collapses at threshold 0.5 |
+| Population GCN without the site term | 0.541 LOSO; **0 isolated test nodes** with or without site | The "held-out site gets disconnected" explanation does not apply here |
+| ComBat + logreg under LOSO, `passthrough` | **0.500 ± 0.000** — sensitivity 0, specificity 1 in all 19 folds (the unseen site is left unharmonised, so its features are shifted) | Kept as a documented failure; `reference` → 0.579, still 6.6 points below no harmonisation. Matches the pilot (Part 1 §8.1) |
+| Running reruns from a shell loop | zsh does not word-split `$R`/`$H` variables → commands silently did nothing | Wrote commands out in full. Not a code bug, but cost time |
+| `make smoke` with an interpreter path containing spaces | `make: …/Data/College: No such file or directory` | `$(PY)` unquoted in the Makefile (P2-B6); used a symlink |
+| `git push` (20 Nov) | 403 for Shadow0506 | Collaborator invite accepted → OK |
+| `git push` (26 Nov) | Keychain error −25320 from the non-interactive session; then network reset | Succeeded 30 Nov |
+
+---
+
+## P2-11. Known bugs & issues found in Part 2
+
+(Part 1 §11 B1–B13 all still apply; none were fixed.)
+
+| # | Sev. | Issue | Where | How to reproduce | Workaround |
+|---|---|---|---|---|---|
+| **P2-B1** | **High** | Presentation figures and demo notebook select runs by `(model, protocol)` — the bug class Part 1 calls bugs 4–6. With ComBat logreg runs now on disk, the dict keeps the **ComBat-passthrough** runs: `('logreg','kfold') → 065819dbf078_0` (combat), `('logreg','loso') → 0fece651bd75_0` (combat, 0.500) **[Verified 30 Nov]** | `scripts/07_baseline_figures.py` (`runs[(b["model"], b["protocol"])] = b`); `build_baseline_notebook.py` §5 (`next(b for b in blobs if model=="logreg" and protocol=="loso")`) and §4 (tabulates every run, including GNNs, under "model") | `make baseline-report` | Filter `config.harmonize == "none"` and `conn_kind == "correlation"`; or use `viz/tables.CONFIG_KEYS`. **Do not re-run before fixing.** The committed PNGs and notebook outputs (11 Oct) are correct |
+| **P2-B2** | **High** | **CI has never run.** The workflow is `asd-gnn/.github/workflows/ci.yml`; GitHub only reads `.github/workflows/` at the repository root. GitHub API: `total_count: 0` workflow runs; repo is **public** **[Verified 30 Nov]** | repo layout | Look at the Actions tab | Move the folder to the repo root and add `working-directory: asd-gnn`. Until then, do not describe CI as part of the validation |
+| **P2-B3** | Med | `ruff check src tests scripts notebooks` fails: **7 errors** (6 × E402, 1 × I001), all in `notebooks/baselines.ipynb` cell 2 (imports after `os.chdir`). Clean before `a2847fa` | `notebooks/baselines.ipynb` | `ruff check … notebooks` | `# noqa: E402` in the builder, or exclude the notebook. CI would fail at its lint step if it ran |
+| **P2-B4** | Med | `notebooks/results.ipynb` is stale: generated 5 Sep on Amartya's Mac from the **36 pilot runs (871 cohort)**; it even prints `/Users/amartyapanigrahi/Desktop/…/results/runs` | `notebooks/results.ipynb` | Open it | `make notebook` (not run in Part 2). Do not quote numbers from it |
+| **P2-B5** | Med | `make baselines` / `make graphs` do not pass `--n-seeds 5`, so they reproduce **10-fold**, not the committed 50-fold results; README's "Reproduce Table 1: `make setup data features baselines tables`" therefore gives different numbers | `Makefile` | Run it and compare `n_folds` | Add `--n-seeds 5` to the k-fold calls |
+| **P2-B6** | Low | `$(PY)` is unquoted in the Makefile → any interpreter path with spaces breaks every target (this project lives under `College Work/Major Project`) | `Makefile` | `make smoke PY="<path with spaces>"` | Symlink, or activate the venv |
+| **P2-B7** | Low | Environment on Bhavya's Mac: `asdgnn` not installed into `.venv`; `python` is aliased to Homebrew 3.14 → `ModuleNotFoundError: numpy` / `asdgnn` | local env | `python scripts/02_run_experiment.py --help` | `PYTHONPATH=src .venv/bin/python …` or `uv pip install -e .` |
+| **P2-B8** | Low | Version drift: environment that produced all 846 runs has torch 2.14.1 / sklearn 1.9.1 / nilearn 0.14.1, README "verified working set" lists 2.13.0 / 1.8.0 / 0.14.0 | README | `pip list` | Update the table |
+| **P2-B9** | Low | `table_loso.md` shows **two identical-looking `pop_gcn` rows** (0.541 and 0.516) because `pheno_terms` is not in `CONFIG_KEYS`; and `table_protocol_comparison.md` averages them into a "LOSO 0.528" that corresponds to no run | `viz/tables.py` | Read the table | Report the two runs separately (default = `64a74e867ef8_0`, no-site = `e65989e00db1_0`); stats correctly exclude the non-default run |
+| **P2-B10** | Low | `logreg combat reference` has no k-fold twin → `nan` row in the protocol comparison | tables | — | Ignore / explain |
+| **P2-B11** | Info | M10's README closing condition "single-batch overfit 100%" was never checked on real data; the README's "(label shuffle 0.505)" for M10 is the **classical** pipeline's shuffle — there is no GNN label-shuffle test in `--gnn-sanity` | README / `02_run_experiment.py` | Read `sanity.json` keys | Say so in the report |
+
+Search for TODO/FIXME/HACK/XXX/`skip` in Part 2 files: none **[Verified]**.
+
+---
+
+## P2-12. Limitations (additional to Part 1 §12)
+
+- **Single run per configuration for every GNN** (one training seed per fold; 5 split seeds for k-fold). No hyperparameter search for any model; GCN/GAT used CLI defaults (lr 1e-3, patience 20, hidden 64, 2 layers, top-10% edges).
+- **Inconsistent hyperparameter provenance**: pop_gcn used its YAML values by hand; every other model used argparse defaults (B1).
+- **Hybrid and explainability are 5-fold, 1 seed** — not comparable fold-by-fold with the 50-fold runs; the corrected t-test refuses those pairs.
+- **Edge-free control is not a fair control** (B5), so the GNN-vs-control gap cannot be read as "what topology contributes".
+- **Explainability cannot be interpreted anatomically**: CC200 regions have no names in nilearn, and the exported names (`CC200_005`, …) are **post-QC positions**, not original parcel numbers (B7).
+- **Literature comparison mixes metrics** (published accuracy vs our balanced accuracy) and is not reproducible from the repo.
+- **All Part 2 compute on one laptop (MPS)**; runtimes are not representative of a GPU server.
+- **The M8 runs carry git `8e18375` and the M9–M14 runs `9c924d8`** — the library code is identical between them, so this is provenance only, not a code difference **[Verified]**.
+
+---
+
+## P2-13. Shortcomings & technical debt introduced in Part 2
+
+- Model-name keying in `07_baseline_figures.py` and the notebook builder (P2-B1) — repeats a bug class the team had already fixed once.
+- Hard-coded model list/order/colours (`ORDER = ["logreg","svm","rf","ridge"]`) and axis limits (`set_ylim(40, 80)`, `30–90` for per-site) in `07_baseline_figures.py`.
+- The literature chart has no generator script or source table in the repo.
+- Makefile not updated to the seeds actually used (P2-B5); README "Reproduce" instructions therefore inaccurate.
+- `results/` force-added despite `.gitignore` — anyone running `make clean` (`rm -rf results/runs/*.json …`) deletes tracked evidence.
+- README milestone table edited with `sed` in S-B2; M1 claims CI.
+- No tests for `07_baseline_figures.py` or the notebook builder.
+- `results/qc/sanity.json` is overwritten in place by `--sanity`/`--gnn-sanity` (it now holds both sets of keys).
+
+---
+
+## P2-14. Testing & results (report-grade numbers)
+
+### P2-14.1 Tests run on 30 Nov 2026 on Bhavya's Mac at `50a0b3e` **[Verified]**
+
+| Command | Result |
+|---|---|
+| `PYTHONPATH=src .venv/bin/python -m pytest tests/ -q` | **85 passed** in 17.0 s |
+| `pytest tests/test_no_leakage.py -q` | **14 passed** |
+| `ruff check src tests scripts notebooks` | **7 errors** (P2-B3) — Part 1's "all checks passed" was on `8e18375`, before the notebook existed |
+| `make smoke` (on a `git archive HEAD` copy, interpreter via a symlink) | **exit 0, 39 s**; synthetic label shuffle PASS 0.531; SVM k-fold 0.543 ± 0.044, LOSO 0.478 ± 0.054; explain Spearman 0.869; hybrid 0.539. Synthetic numbers ≈ 0.5 by design — never quote them |
+| GitHub Actions | **never executed** (P2-B2) |
+
+### P2-14.2 Sanity checks on the 846 cohort (`results/qc/sanity.json`) **[Verified]**
+
+| Check | Value | Reading |
+|---|---|---|
+| Label shuffle (classical pipeline, 5-fold) | **0.505** | PASS — no leakage detectable |
+| Real labels (same quick run) | 0.667 | +0.162 over shuffle |
+| Sex control | 0.588 | weak sex signal in connectivity |
+| Site control (**binary PITT vs rest**, B11) | 0.638 | site information present; not a multi-site test |
+| Connectivity fit size | 676 / 846 | fitted on train only — PASS |
+| Mean node degree | 17.8 | inside 10–40 — PASS |
+| GCN, 1 fold, small config | 0.612 | |
+| Same with random node features | 0.483 | features matter |
+| "Empty graph" (= `mlp_graph`, B5) | 0.537 | not a fair no-edge model |
+
+### P2-14.3 Main results — balanced accuracy, mean ± SD across folds **[Verified: `results/tables/table_*.md`]**
+
+**Stratified 10-fold × 5 seeds (50 folds; hybrid 5 folds):**
+
+| Model | Bal. acc. | Acc. | AUC | Sens. | Spec. |
+|---|---|---|---|---|---|
+| Logreg + ComBat | 0.652 ± 0.050 | 0.654 | 0.706 | 0.631 | 0.674 |
+| **Logistic regression** | **0.647 ± 0.044** | 0.649 | 0.699 | 0.616 | 0.678 |
+| Random forest | 0.639 ± 0.052 | 0.648 | 0.699 | 0.513 | 0.764 |
+| SVM (linear) | 0.635 ± 0.047 | 0.637 | 0.686 | 0.608 | 0.662 |
+| Ridge | 0.608 ± 0.051 | 0.611 | 0.651 | 0.578 | 0.639 |
+| Hybrid (stage-wise, 5 folds) | 0.594 ± 0.046 | 0.604 | 0.629 | 0.455 | 0.732 |
+| GCN | 0.589 ± 0.046 | 0.591 | 0.647 | 0.573 ± 0.227 | 0.606 ± 0.217 |
+| GAT | 0.588 ± 0.040 | 0.589 | 0.636 | 0.580 ± 0.231 | 0.597 ± 0.219 |
+| Population GCN | 0.518 ± 0.034 | 0.546 | 0.608 | 0.151 | 0.886 |
+| Edge-free control | 0.510 ± 0.033 | 0.506 | 0.534 | 0.564 ± 0.426 | 0.456 ± 0.431 |
+
+**Leave-one-site-out (19 folds):**
+
+| Model | Bal. acc. | Acc. | AUC | Sens. | Spec. |
+|---|---|---|---|---|---|
+| **Logistic regression** | **0.645 ± 0.094** | 0.652 | 0.693 | 0.597 | 0.693 |
+| Random forest | 0.629 ± 0.069 | 0.631 | 0.724 | 0.480 | 0.779 |
+| SVM (linear) | 0.615 ± 0.089 | 0.622 | 0.680 | 0.584 | 0.645 |
+| Ridge | 0.598 ± 0.096 | 0.600 | 0.621 | 0.551 | 0.645 |
+| GCN | 0.597 ± 0.089 | 0.580 | 0.649 | 0.615 | 0.579 |
+| Hybrid (stage-wise) | 0.591 ± 0.085 | 0.591 | 0.650 | 0.513 | 0.669 |
+| Logreg + ComBat (`reference`) | 0.579 ± 0.047 | 0.608 | 0.686 | 0.207 | 0.951 |
+| GAT | 0.568 ± 0.049 | 0.547 | 0.625 | 0.714 | 0.423 |
+| Population GCN, no site term | 0.541 ± 0.080 | 0.550 | 0.617 | 0.389 | 0.694 |
+| Population GCN (default) | 0.516 ± 0.027 | 0.522 | 0.602 | 0.204 | 0.827 |
+| Edge-free control | 0.514 ± 0.058 | 0.547 | 0.537 | 0.171 | 0.857 |
+| Logreg + ComBat (`passthrough`) | 0.500 ± 0.000 | 0.541 | 0.683 | 0.000 | 1.000 |
+
+The large sensitivity/specificity SDs for GCN/GAT/edge-free (± 0.2–0.4) mean individual folds swing
+between predicting mostly-ASD and mostly-TC: thresholding at 0.5 is unstable for these models.
+
+**k-fold → LOSO drop (default configs):** logreg 0.002 · RF 0.009 · SVM 0.020 · ridge 0.010 ·
+hybrid 0.002 · GCN −0.008 · GAT 0.020 · pop_gcn −0.010 (mixes two LOSO runs, P2-B9) · edge-free −0.004.
+
+### P2-14.4 Statistics — read the Holm-adjusted values **[Verified: `results/tables/stats_*.json`]**
+
+36 default-config pairs per protocol. DeLong on pooled out-of-fold AUC (846 paired subjects) and the
+Nadeau–Bengio corrected resampled t-test on fold-wise balanced accuracy, each Holm-corrected.
+Holm-significant: k-fold **18/36 DeLong, 20/28 t-test**; LOSO **21/36 DeLong, 2/36 t-test**.
+
+| Comparison | Protocol | ΔAUC (DeLong) | DeLong p (raw → Holm) | t-test Δbal.acc | t-test p (raw → Holm) |
+|---|---|---|---|---|---|
+| GCN vs logreg | k-fold | −0.056 | 0.0048 → **0.077** | −0.058 | <0.001 → **0.0003** |
+| GCN vs logreg | LOSO | −0.085 | 0.0001 → **0.003** | −0.048 | 0.23 → **1.0** |
+| GCN vs edge-free | k-fold | +0.138 | 2e-8 → **<0.001** | +0.079 | <0.001 → **<0.001** |
+| GCN vs edge-free | LOSO | +0.072 | 0.009 → **0.12** | +0.083 | 0.036 → **0.79** |
+| GAT vs edge-free | k-fold | +0.102 | 1.4e-5 → **<0.001** | +0.078 | <0.001 → **<0.001** |
+| GAT vs edge-free | LOSO | +0.085 | 0.0016 → **0.027** | +0.054 | 0.021 → **0.56** |
+| GAT vs GCN | k-fold | −0.037 | 0.064 → 0.58 | −0.001 | 0.94 → 1.0 |
+| logreg vs SVM | k-fold | +0.013 | <0.001 → **<0.001** | +0.012 | 0.016 → 0.13 |
+| logreg vs RF | k-fold | +0.006 | 0.74 | +0.008 | 0.47 |
+| hybrid vs logreg | k-fold | −0.066 | 0.0019 → **0.038** | — (fold structures differ, skipped) | — |
+| GCN vs pop_gcn | LOSO | +0.072 | 0.014 → 0.15 | +0.081 | 0.018 → 0.52 |
+
+**How to describe this honestly:** under k-fold, GCN is worse than logistic regression by the
+corrected t-test (Holm p = 0.0003) but only borderline by DeLong (Holm p = 0.077); under LOSO the
+reverse. Under LOSO, with 19 folds, the corrected t-test has very little power (2/36 significant).
+"GNNs beat the edge-free control" holds under k-fold but is **not significant under LOSO after
+correction**, and the control itself is weak (B5).
+
+### P2-14.5 Per-site LOSO balanced accuracy (largest site first) **[Verified: run JSONs]**
+
+| Site (n) | Logreg | GCN | GAT | Hybrid |
+|---|---|---|---|---|
+| NYU (172) | 0.649 | 0.577 | 0.609 | 0.627 |
+| UM_1 (86) | 0.553 | 0.648 | 0.562 | 0.657 |
+| USM (67) | 0.705 | 0.617 | 0.562 | 0.617 |
+| UCLA_1 (64) | 0.634 | 0.648 | 0.664 | 0.607 |
+| PITT (50) | 0.553 | 0.500 | 0.603 | 0.530 |
+| MAX_MUN (46) | 0.496 | 0.646 | 0.601 | 0.583 |
+| TRINITY (44) | 0.582 | 0.445 | 0.469 | 0.497 |
+| YALE (41) | 0.683 | 0.762 | 0.661 | 0.687 |
+| UM_2 (34) | 0.780 | 0.579 | 0.548 | 0.656 |
+| KKI (33) | 0.571 | 0.554 | 0.536 | 0.452 |
+| LEUVEN_1 (28) | 0.750 | 0.607 | 0.571 | 0.643 |
+| LEUVEN_2 (28) | 0.656 | 0.740 | 0.573 | 0.646 |
+| OLIN (28) | 0.643 | 0.571 | 0.500 | 0.679 |
+| SDSU (27) | 0.671 | 0.701 | 0.539 | 0.697 |
+| SBL (26) | 0.524 | 0.440 | 0.536 | 0.530 |
+| STANFORD (25) | 0.596 | 0.571 | 0.612 | 0.510 |
+| UCLA_2 (21) | 0.855 | 0.605 | 0.564 | 0.664 |
+| CALTECH (15) | 0.600 | 0.650 | 0.550 | 0.550 |
+| CMU (11) | 0.750 | 0.483 | 0.533 | 0.400 |
+
+Range for logreg 0.496 (MAX_MUN) – 0.855 (UCLA_2). No model is best on every site; GCN wins on 7 of 19.
+
+### P2-14.6 Hybrid attribution and explainability
+
+- Hybrid k-fold: encoder alone 0.576 → + population graph **0.594**; LOSO: 0.586 → **0.591** (`06_hybrid.py` log, S-B2).
+- GAT attention, k-fold, 5 folds (fold bal. acc. 0.519 / 0.589 / 0.573 / 0.562 / 0.521, mean ≈ 0.553 — lower than the 50-fold GAT run because this script trains its own 5-fold models **[Verified: `fold_bal_acc`]**): mean pairwise Spearman **0.959**, **18 ROIs** in the top-20 in ≥ 80% of folds. Top-5 by mean importance: positions 5, 103, 67, 175, 11 (exported as `CC200_005` … — post-QC positions, B7). Files: `results/explain/roi_importance.json`, `results/figures/top_rois.png`, `roi_stability.png`.
+- Very high stability (0.96) partly reflects that attention by source node tracks graph structure, which is near-identical across folds — stability ≠ biological validity **[Inferred]**.
+
+### P2-14.7 Runtimes (Bhavya's Mac, `runtime_sec` in run JSONs)
+
+| Run | Time |
+|---|---|
+| SVM k-fold / LOSO | 64 s / 2,032 s |
+| Logreg k-fold / LOSO | **9,699 s (2.7 h)** / 1,171 s |
+| Ridge k-fold / LOSO | 5,227 s / 588 s |
+| RF k-fold / LOSO | 822 s / 28 s |
+| GCN k-fold / LOSO (MPS) | 2,486 s / 1,257 s |
+| GAT k-fold / LOSO (MPS) | 5,789 s / 1,735 s |
+| Edge-free k-fold / LOSO | 284 s / 122 s |
+| Pop GCN k-fold / LOSO | 211 s / 83 s |
+| Logreg + ComBat k-fold / LOSO | 48 s / 20–45 s |
+| Hybrid k-fold (5) / LOSO | 292 s / 1,270 s |
+
+Why logreg k-fold took 2.7 h but logreg+ComBat 48 s: **Unknown — ask** [Inferred: solver
+convergence on un-harmonised features, or machine sleep/contention during the overnight 9 Oct run].
+
+### P2-14.8 Comparison with the pilot (Part 1 §14.3)
+
+Same qualitative picture: full-matrix linear models > GNNs > population GNN ≈ edge-free ≈ chance;
+ComBat passthrough collapses to 0.500 under LOSO in both. The pilot's best SVM k-fold 0.674 (871,
+1 seed) vs 0.635 here (846, 5 seeds) — different cohort and seeds, so not a like-for-like change.
+
+---
+
+## P2-15. Setup & running — as it actually works on Bhavya's Mac
+
+```bash
+cd "~/Data/College Work/Major Project/Major-Project/asd-gnn"
+export PYTHONPATH=src                # asdgnn is not installed in .venv (P2-B7)
+PY=.venv/bin/python                  # NOT `python` — zsh alias to Homebrew 3.14
+
+$PY -m pytest tests/ -q              # 85 passed
+$PY -m pytest tests/test_no_leakage.py -q   # 14 passed
+
+# Data (already on disk, 433 MB): 00_download → 01_build_features (default --min-timepoints 100 → 846)
+$PY scripts/02_run_experiment.py --sanity
+$PY scripts/02_run_experiment.py --gnn-sanity
+
+# Exactly the committed runs:
+for m in svm logreg ridge rf gcn gat mlp_graph; do
+  $PY scripts/02_run_experiment.py --model $m --protocol kfold --n-seeds 5
+  $PY scripts/02_run_experiment.py --model $m --protocol loso
+done
+$PY scripts/02_run_experiment.py --model pop_gcn --lr 0.005 --patience 50 --epochs 300 --protocol kfold --n-seeds 5
+$PY scripts/02_run_experiment.py --model pop_gcn --lr 0.005 --patience 50 --epochs 300 --protocol loso
+$PY scripts/02_run_experiment.py --model pop_gcn --lr 0.005 --patience 50 --epochs 300 --protocol loso --pheno-terms sex,age
+$PY scripts/02_run_experiment.py --model logreg --harmonize combat --protocol kfold --n-seeds 5
+$PY scripts/02_run_experiment.py --model logreg --harmonize combat --protocol loso                          # passthrough → 0.500
+$PY scripts/02_run_experiment.py --model logreg --harmonize combat --unseen-site reference --protocol loso
+$PY scripts/06_hybrid.py --protocol kfold && $PY scripts/06_hybrid.py --protocol loso
+$PY scripts/05_explain.py --model gat --method attention
+$PY scripts/03_aggregate_results.py && $PY scripts/04_make_figures.py
+# DO NOT run `make baseline-report` until P2-B1 is fixed.
+```
+
+Fragile: Makefile with paths containing spaces (P2-B6); `make baselines/graphs` give 10-fold (P2-B5);
+`make clean` deletes tracked results; total wall time for the list above ≈ 10 h on this Mac (logreg
+k-fold alone 2.7 h). **Env vars:** none needed besides `PYTHONPATH`. No secrets.
+
+**Git/push:** the Mac's GitHub credential is account **Shadow0506** (classic token in macOS
+Keychain), a collaborator on `XSoloLevelerX/Major-Project`. Pushes from a non-interactive session
+can fail with Keychain error −25320; push from a normal Terminal.
+
+---
+
+## P2-16. Dependencies & external services (Part 2 additions)
+
+| Service | Use | Risk |
+|---|---|---|
+| GitHub `XSoloLevelerX/Major-Project` (**public**) | Code + force-added results; mentors check it | Owner-controlled; collaborators: at least Shadow0506 (Bhavya) and Amartya's account. CI not active (P2-B2) |
+| macOS Keychain credential | Push | Non-interactive sessions can't read it |
+| WhatsApp | How the end-term form arrived | — |
+| Claude Code (Claude Opus 5.5) | S-B1, S-B2 | Must be declared on the form |
+
+---
+
+## P2-17. Security & privacy (Part 2 additions)
+
+- The repo is **public** and now includes 22 run JSONs with ABIDE `SUB_ID`s, labels and predictions. ABIDE subject IDs are already public and de-identified, and no imaging data is committed (`data/` except `splits.json` is ignored) — consistent with the ABIDE terms **[Verified]**. `splits.json` (SUB_IDs + fold membership) is also public.
+- No tokens, keys or passwords in the repo or in this document **[Verified]**. The GitHub account names above are already visible on GitHub.
+- Team member names and SIDs appear in Part 1's header; the repo is public — confirm the team is comfortable with that.
+
+---
+
+## P2-18. Future work — prioritised (merges with Part 1 §18)
+
+| P | Item | Why |
+|---|---|---|
+| P0 | Fix P2-B1 before any slide regeneration | Otherwise slides silently show ComBat 0.500 as "logistic regression" |
+| P0 | Fair edge-free control (B5) and standardised population features (B6); rerun `mlp_graph`, `pop_gcn` | Two headline comparisons currently rest on broken controls |
+| P0 | Correct the README statements in §P2-23.2 | The repo is what mentors read |
+| P1 | Move CI to the repo root; fix the 7 ruff errors (P2-B2, P2-B3) | "CI" is claimed but never ran |
+| P1 | `make notebook` to regenerate `results.ipynb` on the 846 runs (P2-B4) | Current notebook shows the pilot |
+| P1 | Hybrid and explain with `--n-splits 10 --n-seeds 5`; GCN/GAT with ≥3 training seeds | Pairable statistics |
+| P1 | Wire YAML configs or delete them (B1); add `--n-seeds 5` to the Makefile (P2-B5) | Reproducibility |
+| P1 | Edge-density ablation (Part 1's top recommendation) | Directly tests why GNNs lose |
+| P2 | ROI labels from kept parcels (B7) or switch explainability to AAL/HO | Anatomical claims |
+| P2 | Reproducible literature table + chart with a protocol and metric column | The paper's core argument |
+| P3 | ABIDE II, end-to-end adversarial hybrid sweep, M12 grid | As planned |
+
+**What Part 2 would do differently:** run everything through a single script that passes every
+parameter explicitly and checks `n_folds` before starting; never key results by model name; check
+GitHub Actions actually runs before claiming CI; apply Holm-adjusted p-values from the start.
+
+---
+
+## P2-19. Material for the final report (Part 2)
+
+### P2-19.1 Key achievements
+1. Report-grade, **paired** evaluation of 10 model configurations on one 846-subject cohort with shared splits (50-fold k-fold, 19-fold LOSO), 22 run files with per-subject probabilities.
+2. A linear baseline at **64.7% / 64.5%** balanced accuracy with almost no LOSO drop — in line with careful published linear baselines (Abraham 2017 ~67%, Heinsfeld 2018 SVM ~65%) **[literature values as plotted in `literature_dotplot.png`; not re-verified against the papers]**.
+3. Clear, reproducible negative findings: brain-graph GNNs ~59%, population GCN ≈ chance, ComBat useless or harmful under LOSO, hybrid ≈ GNN.
+4. Mid-sem deliverables: slide figures, live demo notebook with on-stage label-shuffle check, literature comparison.
+
+### P2-19.2 Challenges overcome
+| Challenge | Resolution |
+|---|---|
+| ComBat cannot harmonise an unseen site | Ran declared policies; documented the passthrough collapse (0.500) and the reference result (0.579) |
+| Fold-structure mismatch between new models and baselines | Re-ran every k-fold model with 5 seeds so all tests are paired on 846 subjects |
+| Population GCN predicting one class | Ruled out hyperparameters and site disconnection experimentally; isolated unscaled features as the remaining suspect |
+| Repo access and environment friction | Collaborator access; explicit interpreter and `PYTHONPATH` |
+
+### P2-19.3 Lessons learned (Part 2)
+1. A linear model on the full connectivity vector is a hard baseline; sparsified-graph GNNs lose ~5 points of balanced accuracy at this sample size.
+2. Under leakage-free evaluation, the k-fold → LOSO gap is small (≤ 2 points) — the large collapse in the literature is not reproduced here.
+3. Harmonisation that needs per-site parameters is fundamentally awkward for unseen sites.
+4. Multiple-comparison correction changes conclusions — always quote Holm-adjusted p-values.
+5. Controls must be fair before their gaps mean anything.
+6. "Tests pass" is not "CI runs".
+
+### P2-19.4 End-term mentor form — Section A as drafted in S-B2 (26 Nov) and the caveats
+
+Drafted values: Group 26271; session 25262; title "Brain Connectivity Graphs & Graph Neural
+Networks for Autism Spectrum Disorder (ASD) Classification from Resting-State fMRI"; mentor
+Prof. Amandeep Kaur; SDG **3 Good Health and Well-being**; modules (i) data pipeline + QC, (ii)
+connectivity, brain graphs, leakage-safe k-fold/LOSO, (iii) classical baselines, (iv) GCN, GAT,
+population GCN, hybrid, ComBat, attention explainability; testing keywords: 10-fold × 5 seeds, LOSO,
+paired comparison vs edge-free control and baselines; pytest (85), **GitHub Actions CI**, leakage
+tests, label-shuffle, DeLong, corrected t-test; ABIDE-I 846 subjects; metrics bal. acc. (logreg
+64.7%, GCN 58.9%), AUC, sens, spec, F1, MCC; runtimes (GCN 42 min, GAT 1.6 h, logreg 2.7 h);
+AI tools: Claude / Claude Code.
+
+**Corrections needed before submission [Verified 30 Nov]:**
+- Remove "GitHub Actions CI" as a validation tool — it has never run (P2-B2).
+- "Paired comparison against an edge-free MLP control" — the control is weak (B5); say "against classical baselines".
+- Team SIDs/names/branch and project type were left for the team to fill (Part 1's header has SIDs).
+- AI declaration should name **both** Claude Sonnet 5 (Amartya's build sessions) and Claude Opus 5.5 (Bhavya's sessions), plus claude.ai for the design sessions (Part 1 §0).
+
+---
+
+## P2-20. Open questions (Part 2)
+
+1. Who made the Method Walkthrough PDF and the 12 Oct mid-sem deck? Which slides did Bhavya present? Panel feedback?
+2. Why the 846 cohort (default 100) for M8 rather than the pilot's 871 — conscious decision or default? (Part 1 C1.)
+3. Why was Nielsen 2013 dropped from the literature chart ("review refresh")? Where are the literature numbers sourced from (exact tables/pages)?
+4. Why did logreg k-fold take 2.7 h (vs 48 s with ComBat)?
+5. Was the S-B1 transcript exported anywhere? Was the mid-sem deck file saved anywhere?
+6. Should P2-B1, B5, B6 be fixed and rerun before the final report, or reported as limitations?
+7. Is the team happy with names/SIDs in a public repo (Part 1 header)?
+8. Who owns `XSoloLevelerX`? (Amartya? — commits are authored "Amartya".)
+9. Submission deadline for the end-term form and final report.
+
+---
+
+## P2-21. Glossary additions
+
+| Term | Meaning |
+|---|---|
+| 846 cohort | ABIDE I CC200 after `--min-timepoints 100`; all report-grade runs |
+| 10-fold × 5 / 50 folds | StratifiedKFold(10) repeated with 5 split seeds |
+| `passthrough` / `reference` | ComBat policies for an unseen site: leave unharmonised / map to the pooled reference |
+| Holm-adjusted p (`p_adj`) | Multiple-comparison-corrected p in `stats_*.json` (`delong_holm`, `ttest_holm`) |
+| `baseline-report` | Make target producing slide figures + executing the demo notebook |
+| `Evaluation Files/` | 11 Oct mid-sem hand-off pack outside the repo (M8 only) |
+| Shadow0506 / XSoloLevelerX | Bhavya's GitHub account / repo owner account |
+| S-B1, S-B2 | Bhavya's Claude Code sessions (Oct, lost; Nov, this one) |
+
+---
+
+## P2-22. Chat history digest — Bhavya's sessions
+
+### S-B1 — Claude Code, ~8–11 Oct 2026 (transcript lost)
+Reconstructed: venv + data on 9 Oct ~00:50–01:37; M8 runs overnight 9 Oct; 07 figure script,
+notebook builder, literature chart; commits `a2847fa`, `b6c6b1c` on 11 Oct; `Evaluation Files.zip`
+11 Oct 19:38. Decisions BD1–BD6. Nothing else known.
+
+### S-B2 — Claude Code `beaece8e`, 20 → 30 Nov 2026 (this session)
+
+| Date | Worked on | Decisions / problems | Outcome |
+|---|---|---|---|
+| 20 Nov | "What's latest, is it pushed?" | Found `a2847fa`, `b6c6b1c` local only (ahead 2) | — |
+| 20 Nov | Push | 403 "denied to Shadow0506" ×3; diagnosis: not a collaborator (fine-grained token hypothesis ruled out by user: classic token) → invite accepted | Pushed `b6c6b1c` |
+| 20 Nov | README | Added M8 results, `baseline-report`, layout, M8 done | `9c924d8` pushed |
+| 20 Nov | Mentor form Section A | First draft listing only completed modules; warned not to claim GNNs | Draft 1 |
+| 26 Nov | "Is everything completed? If not, complete it" | Found M9–M14 un-run; venv/alias issue; trial timing; queued runs; BD9–BD16 | 18 runs present after session |
+| 26 Nov | User: "fill step A … we'll mark everything as complete" | Drafted with GNN results marked pending; then condensed version (one line per module, keywords, SDG 3, 3-line SDG link) | Draft 2–3 |
+| 26 Nov | Results | GCN 0.589/0.597, GAT 0.588/0.568, edge-free 0.510/0.514, pop GCN 0.518/0.516, ComBat 0.652/0.579, hybrid 0.594/0.591, explain Spearman 0.959; README M9–M14 section | `8f9740e` committed; push blocked (Keychain) |
+| 30 Nov | Push retry | Succeeded | origin at `8f9740e` |
+| 30 Nov | `context.md` request | Found 1 session only; stopped and reported missing sessions; user re-sent the request → proceeded; discovered Amartya's Part 1 (`50a0b3e`); appended Part 2; re-ran tests/lint/smoke; found P2-B1…B11 and the Holm issue | This document |
+
+**Where S-B2 contradicts the current state or itself (flagged):**
+- S-B2 told the user on 26 Nov that GCN/GAT "beat their edge-free control by ~8 points, so the graph structure adds real information (p < 0.01)". After Holm correction this holds for k-fold only, and the control is unfair (B5). **Superseded by §P2-14.4.**
+- S-B2's form draft listed "GitHub Actions CI" — CI has never run (P2-B2).
+- S-B2's README marks M10 "label shuffle 0.505" — that is not a GNN test (P2-B11).
+- S-B2 called the population GCN "a negative result" without mentioning B6 (diagnosed in Amartya's session, not known in S-B2 at the time).
+- S-B2 estimated the remaining runtime at 3–4 h; it was ~4 h — consistent.
+
+---
+
+## P2-23. Corrections to Part 1 and to the README
+
+### P2-23.1 Part 1 statements that are now out of date or need nuance
+
+| Part 1 says | Correction |
+|---|---|
+| §3 "CI (GitHub Actions) ✅ Done — lint → leakage suite → …" | Workflow exists but has **never executed** (wrong directory) — P2-B2 |
+| §14.1 "`ruff` … All checks passed" | True at `8e18375`; **7 errors** at `HEAD` (P2-B3) |
+| §11 B13 lists IDs `2076bae63db9`, `45933eb39267`, `a687b539cc2b`, `3a4ff8ca0dfd`, `bc288f9a38d0` as pilot IDs overwritten by 846 reruns | In the **repository** those IDs are Bhavya's 26 Nov 846 runs (GAT LOSO, GCN LOSO, edge-free LOSO, hybrid k-fold, hybrid LOSO). The overwrite happened on Amartya's machine; the pilot JSONs were never committed |
+| §4 "everything ran on a MacBook CPU" | Pilot: Amartya's Mac. Part 2 runs: Bhavya's Mac, GNNs on **MPS** (`device=auto`) |
+| §1 "12 Oct mid-sem presented M8 baselines on an 846-subject cohort" | Consistent with `Evaluation Files/` contents **[Verified]** |
+| §8.1 ComBat reference 0.590 / transductive 0.588 (pilot, SVM) | On 846 with logreg: reference **0.579**; transductive not run |
+
+### P2-23.2 README (`asd-gnn/README.md`, written in S-B2) — statements to fix
+
+| README says (26 Nov) | Should say |
+|---|---|
+| "**Topology carries signal.** GCN and GAT beat the edge-free control … +0.072 (p = 0.009) LOSO; GAT … (both p < 0.002)" | Raw p-values. After Holm: significant under k-fold; under LOSO GCN p_adj 0.12 (DeLong) / 0.79 (t-test). And the edge-free control mean-pools features (B5), so the gap is not "what topology contributes" |
+| "GCN vs logreg … (p = 0.005) k-fold, (p = 1e-4) LOSO" | Holm: k-fold DeLong 0.077 / t-test 0.0003; LOSO DeLong 0.003 / t-test 1.0 |
+| "Sanity checks: … site control 0.638 — the site confound is real" | It is a binary PITT-vs-rest task (B11) |
+| M1 "skeleton, env, CI — **done**" | CI never ran |
+| M10 "label shuffle 0.505" | Classical pipeline shuffle; no GNN shuffle or real-data overfit check recorded |
+| "Population GCN is near chance … Treat as a negative result" | Add: likely cause unscaled node features (B6), not tested |
+| Version table (torch 2.13.0 …) | Part 2 runs used torch 2.14.1, sklearn 1.9.1, nilearn 0.14.1 |
+| "Reproduce Table 1: `make setup data features baselines tables`" | Gives 10-fold results; needs `--n-seeds 5` (P2-B5) |
+
+---
+
+## P2 coverage check
+
+**Re-checked against the repo tree on 30 Nov:** top level `asd-gnn/`, `context.md`; in `asd-gnn/`:
+`.github/` (P2-B2), `configs/` (B1), `data/` (P2-7), `notebooks/` (P2-6, B3, B4), `results/`
+(`runs`, `tables`, `figures`, `figures/presentation`, `qc`, `explain`, `runs_synthetic` — the last
+holds 3 synthetic smoke-test runs committed in `57d9847`; never quote them), `scripts/00`–`07` (07 in P2-6), `src/asdgnn/*` (Part 1 §6; unchanged),
+`tests/` (P2-14.1), `Makefile`, `pyproject.toml`, `environment.yml`, `README.md`. All covered.
+
+**Sessions:** S-B1 (lost — reconstructed), S-B2 (covered in full). Amartya's sessions are in Part 1.
+
+**Decisions:** BD1–BD18 here; D0–D34 in Part 1.
+
+**Could not cover, and why:**
+- S-B1 transcript (deleted by retention) → reasoning behind BD1, BD2, BD6 is inferred or unknown.
+- The 12 Oct mid-sem deck file and who presented what for Bhavya — not on disk.
+- Exact literature sources for `literature_dotplot.png` — no data file or script.
+- Whether CI would pass beyond lint if it ran — not executable from here (smoke and tests pass locally).
